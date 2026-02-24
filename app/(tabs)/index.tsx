@@ -1,7 +1,8 @@
+import * as Haptics from 'expo-haptics'; // 1. Haptics Import
 import { LinearGradient } from 'expo-linear-gradient';
 import { CheckCircle2, Flame, Plus, Trophy, Undo } from 'lucide-react-native';
 import React, { useEffect, useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWaterStore } from '../../src/store/useWaterStore';
@@ -18,21 +19,36 @@ export default function HomeScreen() {
 		checkAndReset();
 	}, []);
 
-	// logic to get last 5 calendar days status
+	// Haptic Helpers for 2026 UX
+	const handleAddWater = (amount: number) => {
+		addWater(amount);
+		if (Platform.OS !== 'web') {
+			// Success vibration: jab user goal ki taraf badhta hai
+			Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+		}
+	};
+
+	const handleUndo = () => {
+		undoWater();
+		if (Platform.OS !== 'web') {
+			Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+		}
+	};
+
 	const lastFiveDays = useMemo(() => {
 		return Array.from({ length: 7 }).map((_, i) => {
 			const d = new Date();
-			d.setDate(d.getDate() - (4 - i)); // Show in order: [4 days ago ... Today]
+			d.setDate(d.getDate() - (4 - i));
 			const dateStr = d.toLocaleDateString();
 			const record = history[dateStr];
 
 			return {
-				dayName: d.toLocaleDateString('en-US', { weekday: 'short' }).charAt(0), // 'M', 'T', 'W'
+				dayName: d.toLocaleDateString('en-US', { weekday: 'short' }).charAt(0),
 				isMet: record ? record.amount >= record.goal : false,
 				isToday: i === 4,
 			};
 		});
-	}, [history, current]); // 'current' is included to refresh 'Today' circle color
+	}, [history, current]);
 
 	const animatedProgressStyle = useAnimatedStyle(() => {
 		return {
@@ -58,7 +74,7 @@ export default function HomeScreen() {
 					</View>
 
 					<Pressable
-						onPress={() => undoWater()}
+						onPress={handleUndo} // Updated to handle Haptics
 						className="bg-white p-3 rounded-2xl shadow-sm active:scale-90">
 						<Undo
 							size={20}
@@ -140,14 +156,14 @@ export default function HomeScreen() {
 			{/* Floating Simple Action Pill */}
 			<View className="absolute bottom-24 left-0 right-0 items-center">
 				<Pressable
-					onPress={() => addWater(0.25)}
+					onPress={() => handleAddWater(0.25)} // Updated for Haptics
 					className="bg-[#FF8B8B] px-10 py-5 rounded-full flex-row items-center shadow-xl shadow-[#FF8B8B]/40 active:scale-95">
 					<Plus
 						size={24}
 						color="white"
 						strokeWidth={3}
 					/>
-					<Text className="text-white font-black ml-3 text-lg uppercase tracking-widest">250ml</Text>
+					<Text className="text-white font-black ml-3 text-lg uppercase tracking-widest">250ml🥛</Text>
 				</Pressable>
 			</View>
 		</SafeAreaView>

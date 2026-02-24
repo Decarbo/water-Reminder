@@ -1,13 +1,14 @@
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { Platform } from 'react-native';
-import { useWaterStore } from '../store/useWaterStore'; // Import same rahega
+import { useWaterStore } from '../store/useWaterStore';
 
 Notifications.setNotificationHandler({
 	handleNotification: async () => ({
 		shouldShowAlert: true,
 		shouldPlaySound: true,
 		shouldSetBadge: true,
+		priority: Notifications.AndroidNotificationPriority.MAX,
 	}),
 });
 
@@ -20,49 +21,57 @@ export async function requestNotificationPermissions() {
 		finalStatus = status;
 	}
 
-	if (finalStatus !== 'granted') {
-		console.log('Permission not granted!');
-		return false;
-	}
+	if (finalStatus !== 'granted') return false;
 
 	if (Platform.OS === 'android') {
+		// FIXED: Enums ko carefully handle kiya gaya hai 2026 standards ke liye
 		await Notifications.setNotificationChannelAsync('hydration-alerts', {
 			name: 'Hydration Alerts',
 			importance: Notifications.AndroidImportance.MAX,
 			vibrationPattern: [0, 250, 250, 250],
 			lightColor: '#0ea5e9',
+			enableVibrate: true,
+			// Agar 'AndroidVisibility' undefined hai toh fallback to 1 (Public)
+			lockscreenVisibility: Notifications.AndroidVisibility?.PUBLIC || 1,
+			bypassDnd: false,
 		});
 	}
 	return true;
 }
 
-// Scheduling function
 export async function scheduleReminders(minutes: number = 20) {
 	try {
-		// FIX: Hook ki jagah getState() use karein (Bina component ke data lene ke liye)
-		const name = useWaterStore.getState().name;
+		const { name } = useWaterStore.getState();
+
+		// 2026 Rule: Always check if notifications are enabled before scheduling
+		const { status } = await Notifications.getPermissionsAsync();
+		if (status !== 'granted') return;
 
 		await Notifications.cancelAllScheduledNotificationsAsync();
 
-		if (minutes <= 0) {
-			console.log('Reminders turned off');
-			return;
-		}
+		if (minutes <= 0) return;
+
+		const intervalSeconds = minutes * 60;
 
 		await Notifications.scheduleNotificationAsync({
 			content: {
-				title: 'Its Water Time 💧',
-				body: `${name}, pichle ${minutes} minute se aapne paani nahi piya. Ek glass pee lo!`,
+				title: 'Its Water Time 😊',
+				body: `${name}, it's been ${minutes} minutes. Time for a glass!`,
 				sound: 'default',
+				priority: Notifications.AndroidNotificationPriority?.MAX || 'high',
+				android: {
+					channelId: 'hydration-alerts',
+					categoryIdentifier: 'alarm',
+					color: '#0ea5e9',
+				},
 			},
 			trigger: {
 				type: SchedulableTriggerInputTypes.TIME_INTERVAL,
-				seconds: minutes * 60,
+				seconds: intervalSeconds,
 				repeats: true,
 			},
 		});
-		console.log(`Notification scheduled for every ${minutes} mins`);
 	} catch (error) {
-		console.error('Error scheduling notification:', error);
+		console.error('Notification System Error:', error);
 	}
 }
